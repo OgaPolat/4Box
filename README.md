@@ -1,10 +1,10 @@
 # 4BOX
 
-A lightweight, mobile-first French vocabulary web app built around a four-box review method.
+A minimal, mobile-first French vocabulary web app built around four coloured learning boxes.
 
 ## Run locally
 
-No build step or package installation is required.
+No installation or build step is required.
 
 ```bash
 python3 -m http.server 8000
@@ -12,37 +12,43 @@ python3 -m http.server 8000
 
 Open http://localhost:8000.
 
-## First version
+## Three sections
 
-- 1,000-word B2–C2 French vocabulary library (seed content is kept in `data/vocabulary.js`).
-- Search and filter by CEFR level.
-- Add words from the library to Box 1.
-- Create personal vocabulary cards with a definition/gloss and three example sentences.
-- Four learning boxes, review queue, reveal-and-recall flow, and swipe actions on touch screens.
-- Local progress persistence through browser localStorage.
-- Responsive layout for desktop and mobile.
+1. **4BOX** — the home screen shows only the four boxes and their word counts.
+2. **Bibliothèque** — search the 1,000-word B2–C2 collection, filter by level, and add words to Box 1.
+3. **Ajouter** — requires the configured access code before showing the personal vocabulary card form.
 
-## Four-box schedule
+## Moving words
 
-A correct recall moves a card forward: Box 1 → Box 2 → Box 3 → Box 4. A missed recall sends it back to Box 1. Review intervals are 1 day, 3 days, 7 days, then 30 days for a card that has already reached Box 4. These are simple defaults and can be tuned after using the app.
+Open any box to see one large vocabulary card at a time.
 
-## Vocabulary and level notes
+- Swipe left: move the current word one box backwards.
+- Swipe right: move the current word one box forwards.
+- Box 1 is a lower boundary; swiping left keeps the word in Box 1.
+- Box 4 is an upper boundary; swiping right keeps the word in Box 4.
+- Desktop and accessibility controls provide the same actions.
+- The next-word action changes the displayed card without moving it.
 
-The B2/C1/C2 labels are pedagogical estimates, not official labels assigned to every individual word by the CEFR. The CEFR describes language ability through level descriptors rather than one universal mandatory word list. The app's selection is guided by the CEFR vocabulary-range descriptors and research resources for graded French lexical frequency.
+## Vocabulary cards
 
-Useful references:
+Each card has one French word, a CEFR estimate, grammatical category, English gloss, and three original example sentences. The CEFR labels are pedagogical estimates, not official classifications of individual words.
+
+The initial collection contains 1,000 words:
+- 400 B2
+- 300 C1
+- 300 C2
+
+## Personal words and access-code note
+
+Personal cards can be added after entering the access code configured in `app.js`. The current gate is client-side only because this first version is a static website. It is a convenience barrier, not strong authentication: anyone who can inspect the downloaded JavaScript can find the code. For real privacy, move verification to a server-side endpoint before collecting sensitive content or sharing the app publicly.
+
+Personal cards and learning progress are stored in browser localStorage. Clearing browser data removes them. They do not sync across devices in this version.
+
+## Vocabulary references
+
 - Council of Europe, CEFR level descriptions: https://www.coe.int/en/web/common-european-framework-reference-languages/level-descriptions
-- Service-Public.fr, summary of B2/C1/C2 abilities: https://www.service-public.gouv.fr/particuliers/vosdroits/F34739
-- FLELex, graded lexical resource for French learners (UCLouvain/CENTAL): https://cental.uclouvain.be/cefrlex/flelex/
+- FLELex, graded lexical resource for French learners: https://cental.uclouvain.be/cefrlex/flelex/
 - Académie française dictionary: https://www.dictionnaire-academie.fr/
 - Wiktionnaire: https://fr.wiktionary.org/
 
-FLELex is a research-based resource that reports normalized lemma frequencies across CEFR levels. Each card includes a concise English gloss and three original example sentences generated from grammatical templates. These sentences are learning prompts, not corpus quotations or individually dictionary-verified attestations; use the linked dictionary references to check exact usage, gender, collocations and nuance. The first release is a practical curated seed and should be refined as learners report awkward or ambiguous examples.
-
-## Data and privacy
-
-Progress and personal cards are stored in this browser only. Clearing browser storage will remove local progress. There is no account system or cloud synchronisation in this first release.
-
-## Hosting
-
-This is a static site. Upload the repository contents to any static web host, or serve the project root from Hostinger. Keep the `data/` folder in the same relative location as `index.html`.
+Example sentences are original learner prompts generated from grammatical templates, not corpus quotations or individually dictionary-verified attestations.
