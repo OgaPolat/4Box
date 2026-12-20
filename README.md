@@ -17,14 +17,14 @@ Open http://localhost:8000.
 - 1,000-word B2–C2 French vocabulary library (seed content is kept in `data/vocabulary.js`).
 - Search and filter by CEFR level.
 - Add words from the library to Box 1.
-- Create personal vocabulary cards with three example sentences.
+- Create personal vocabulary cards with a definition/gloss and three example sentences.
 - Four learning boxes, review queue, reveal-and-recall flow, and swipe actions on touch screens.
 - Local progress persistence through browser localStorage.
 - Responsive layout for desktop and mobile.
 
 ## Four-box schedule
 
-A correct recall moves a card forward: Box 1 → Box 2 → Box 3 → Box 4. A missed recall sends it back to Box 1. The initial intervals are 1, 3, 7, and 30 days. These are simple defaults and can be tuned after using the app.
+A correct recall moves a card forward: Box 1 → Box 2 → Box 3 → Box 4. A missed recall sends it back to Box 1. Review intervals are 1 day, 3 days, 7 days, then 30 days for a card that has already reached Box 4. These are simple defaults and can be tuned after using the app.
 
 ## Vocabulary and level notes
 
@@ -37,7 +37,7 @@ Useful references:
 - Académie française dictionary: https://www.dictionnaire-academie.fr/
 - Wiktionnaire: https://fr.wiktionary.org/
 
-FLELex is a research-based resource that reports normalized lemma frequencies across CEFR levels. The examples in 4BOX are original learner-facing sentences; use the linked dictionary references to verify senses and nuances when needed.
+FLELex is a research-based resource that reports normalized lemma frequencies across CEFR levels. Each card includes a concise English gloss and three original example sentences generated from grammatical templates. These sentences are learning prompts, not corpus quotations or individually dictionary-verified attestations; use the linked dictionary references to check exact usage, gender, collocations and nuance. The first release is a practical curated seed and should be refined as learners report awkward or ambiguous examples.
 
 ## Data and privacy
 
