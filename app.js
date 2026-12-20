@@ -433,4 +433,14 @@
     console.warn("4BOX expected 1,000 seed vocabulary cards; found " + WORDS.length);
   }
   render();
+
+  // Register the app shell cache for installable/offline use on HTTPS hosting.
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./service-worker.js", { scope:"./" })
+        .catch(function (error) {
+          console.warn("4BOX service worker registration failed:", error);
+        });
+    });
+  }
 })();
