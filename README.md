@@ -52,3 +52,14 @@ Personal cards and learning progress are stored in browser localStorage. Clearin
 - Wiktionnaire: https://fr.wiktionary.org/
 
 Example sentences are original learner prompts generated from grammatical templates, not corpus quotations or individually dictionary-verified attestations.
+
+
+## Install 4BOX on a phone
+
+The site includes a web app manifest, platform icons and a service worker.
+
+- **iPhone/iPad:** open the HTTPS site in Safari, tap Share, then choose **Add to Home Screen**. The home-screen icon is supplied by `assets/icons/apple-touch-icon.png`.
+- **Android:** open the HTTPS site in Chrome and choose **Install app** or **Add to Home screen**. Chrome uses the icons in `manifest.webmanifest`.
+- Open the installed 4BOX icon to use the app in its standalone window.
+
+The service worker caches the application shell and vocabulary file after the first successful visit. Browser and operating-system icon caches can take a little time to refresh; after replacing an already-installed icon, remove the old home-screen shortcut and add the site again if it keeps showing the previous image.
