@@ -22,7 +22,7 @@
   let pointerStart = null;
 
   function blankState() {
-    return { cards: {}, customWords: [], lastStudyDate: "", streak: 0, studiedDates: [], goal: 10 };
+    return { cards: {}, customWords: [], lastStudyDate: "", streak: 0, studiedDates: [], reviewedDates: [], goal: 10 };
   }
   function loadState() {
     try {
@@ -52,7 +52,7 @@
   }
   function studiedToday() {
     const today = new Date().toISOString().slice(0, 10);
-    return state.studiedDates.filter(function (d) { return d === today; }).length;
+    return (state.reviewedDates || []).filter(function (d) { return d === today; }).length;
   }
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
@@ -240,16 +240,17 @@
     s.reviews = (s.reviews || 0) + 1;
     if (remembered) {
       s.correct = (s.correct || 0) + 1;
+      const previousBox = s.box;
       s.box = Math.min(4, s.box + 1);
-      const delay = s.box === 2 ? 1 : s.box === 3 ? 3 : s.box === 4 ? 7 : 30;
+      const delay = previousBox === 1 ? 1 : previousBox === 2 ? 3 : previousBox === 3 ? 7 : 30;
       s.dueAt = Date.now() + delay * DAY;
     } else {
       s.box = 1;
       s.dueAt = Date.now() + 10 * 60 * 1000;
     }
     s.lastReviewedAt = Date.now();
-    state.studiedDates = (state.studiedDates || []).filter(function (d) { return d !== today; });
-    state.studiedDates.push(today);
+    state.reviewedDates = state.reviewedDates || [];
+    state.reviewedDates.push(today);
     if (state.lastStudyDate !== today) {
       const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10);
       state.streak = state.lastStudyDate === yesterday ? (state.streak || 0) + 1 : 1;
@@ -282,7 +283,6 @@
 
   function bindCommon() {
     main.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { view = b.dataset.view; render(); }); });
-    main.querySelectorAll("[data-add-id]").forEach(function (b) { b.addEventListener("click", function () { const w = wordById(b.dataset.addId); if (w) addToBox(w); }); });
   }
   document.querySelectorAll(".nav-link").forEach(function (b) { b.addEventListener("click", function () { view = b.dataset.view; render(); }); });
   document.getElementById("add-word-shortcut").addEventListener("click", openAddModal);
