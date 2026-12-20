@@ -1,301 +1,433 @@
 (function () {
   "use strict";
+
   const WORDS = Array.isArray(window.FOURBOX_WORDS) ? window.FOURBOX_WORDS : [];
   const STORAGE_KEY = "fourbox-progress-v1";
+  const ADD_CODE = "20020417";
   const main = document.getElementById("app-main");
+  const nav = Array.from(document.querySelectorAll(".nav-link"));
+
   const BOXES = [
-    { title: "À découvrir", short: "Nouveaux mots", desc: "Les mots que vous venez d’ajouter.", interval: "Aujourd’hui", color: "box-1" },
-    { title: "En apprentissage", short: "En cours", desc: "Vous commencez à les reconnaître.", interval: "1 jour", color: "box-2" },
-    { title: "À consolider", short: "Presque acquis", desc: "Vous les connaissez déjà mieux.", interval: "3 jours", color: "box-3" },
-    { title: "Acquis", short: "Bien mémorisés", desc: "Ils reviennent à intervalles plus longs.", interval: "7 puis 30 jours", color: "box-4" }
+    { title:"À découvrir", color:"box-1", tint:"#efedff", ink:"#7668d7", icon:"spark" },
+    { title:"En apprentissage", color:"box-2", tint:"#eaf3fb", ink:"#548ac1", icon:"book" },
+    { title:"À consolider", color:"box-3", tint:"#fbf0e2", ink:"#c58a45", icon:"layers" },
+    { title:"Acquis", color:"box-4", tint:"#e8f4ee", ink:"#408b6e", icon:"check" }
   ];
-  const DAY = 86400000;
-  let view = "overview";
+
+  let state = loadState();
+  let view = "home";
+  let activeBox = 1;
+  let activeWordId = null;
   let query = "";
   let levelFilter = "ALL";
-  let libraryMode = "all";
-  let page = 0;
-  let reviewQueue = [];
-  let reviewIndex = 0;
-  let revealed = false;
-  let selectedBox = null;
-  let pointerStart = null;
+  let libraryPage = 0;
+  let addUnlocked = false;
+  let pointerOrigin = null;
+  let toastTimer = null;
 
-  function blankState() {
-    return { cards: {}, customWords: [], lastStudyDate: "", streak: 0, studiedDates: [], reviewedDates: [], goal: 10 };
+  function emptyState() {
+    return {
+      cards:{}, customWords:[], lastStudyDate:"", streak:0,
+      studiedDates:[], reviewedDates:[], goal:10
+    };
   }
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (!saved || typeof saved !== "object") return blankState();
-      return { ...blankState(), ...saved, cards: saved.cards || {}, customWords: saved.customWords || [] };
-    } catch (_) { return blankState(); }
+      if (!saved || typeof saved !== "object") return emptyState();
+      return {
+        ...emptyState(),
+        ...saved,
+        cards:saved.cards || {},
+        customWords:Array.isArray(saved.customWords) ? saved.customWords : []
+      };
+    } catch (_) {
+      return emptyState();
+    }
   }
-  let state = loadState();
-  function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-    catch (_) { toast("La sauvegarde locale est pleine. Exportez vos données avant de continuer."); }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {
+      showToast("Impossible de sauvegarder sur cet appareil.");
+    }
   }
-  function allWords() { return WORDS.concat(state.customWords || []); }
-  function wordById(id) { return allWords().find(function (w) { return w.id === id; }); }
-  function cardState(id) { return state.cards[id] || null; }
+
+  function allWords() {
+    return WORDS.concat(state.customWords || []);
+  }
+
+  function wordById(id) {
+    return allWords().find(function (word) { return word.id === id; }) || null;
+  }
+
   function trackedWords() {
-    return allWords().filter(function (w) { return !!state.cards[w.id]; });
-  }
-  function countInBox(n) { return trackedWords().filter(function (w) { return state.cards[w.id].box === n; }).length; }
-  function dueWords(box) {
-    const now = Date.now();
-    return trackedWords().filter(function (w) {
-      const s = state.cards[w.id];
-      return (!box || s.box === box) && s.dueAt <= now;
-    }).sort(function (a, b) { return state.cards[a.id].dueAt - state.cards[b.id].dueAt; });
-  }
-  function studiedToday() {
-    const today = new Date().toISOString().slice(0, 10);
-    return (state.reviewedDates || []).filter(function (d) { return d === today; }).length;
-  }
-  function esc(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
-      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    return allWords().filter(function (word) {
+      return state.cards[word.id] && Number(state.cards[word.id].box) >= 1;
     });
   }
-  function levelClass(level) { return level === "C1" || level === "C2" ? " " + level : ""; }
-  function levelBadge(level) { return '<span class="level-badge' + levelClass(level) + '">' + esc(level) + '</span>'; }
-  function posLabel(pos) { return ({ nom:"Nom", verbe:"Verbe", adj:"Adjectif", adv:"Adverbe" })[pos] || "Mot"; }
-  function dateLabel(ms) {
-    const days = Math.ceil((ms - Date.now()) / DAY);
-    if (days <= 0) return "À revoir maintenant";
-    if (days === 1) return "Demain";
-    return "Dans " + days + " jours";
+
+  function wordsInBox(boxNumber) {
+    return trackedWords()
+      .filter(function (word) { return Number(state.cards[word.id].box) === boxNumber; })
+      .sort(function (a, b) {
+        return (state.cards[a.id].addedAt || 0) - (state.cards[b.id].addedAt || 0);
+      });
   }
-  function toast(message) {
-    const old = document.querySelector(".toast");
-    if (old) old.remove();
-    const el = document.createElement("div");
-    el.className = "toast";
-    el.textContent = message;
-    document.body.appendChild(el);
-    window.setTimeout(function () { el.remove(); }, 2800);
+
+  function escapeHTML(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+      return {
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      }[char];
+    });
   }
-  function addToBox(word) {
-    if (state.cards[word.id]) { toast("Ce mot est déjà dans vos cases."); return; }
-    state.cards[word.id] = { box: 1, dueAt: Date.now(), addedAt: Date.now(), reviews: 0, correct: 0 };
-    save(); render();
-    toast("« " + word.word + " » ajouté à la case 1.");
+
+  function icon(name) {
+    const paths = {
+      spark:'<path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>',
+      book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v15M8 7h8M8 11h8"/>',
+      layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+      check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16.5 9"/>',
+      back:'<path d="m15 18-6-6 6-6"/>',
+      next:'<path d="m9 18 6-6-6-6"/>',
+      search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+      lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+      plus:'<path d="M12 5v14M5 12h14"/>',
+      card:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/>'
+    };
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (paths[name] || paths.card) + '</svg>';
   }
-  function boxWords(box) {
-    return trackedWords().filter(function (w) { return state.cards[w.id].box === box; });
+
+  function levelClass(level) {
+    return level === "C1" || level === "C2" ? " level-" + level.toLowerCase() : "";
   }
-  function navMarkup() { return ""; }
+
+  function posName(pos) {
+    return ({nom:"Nom",verbe:"Verbe",adj:"Adjectif",adv:"Adverbe"})[pos] || "Mot";
+  }
+
+  function setView(nextView) {
+    view = nextView;
+    if (nextView !== "add") addUnlocked = false;
+    render();
+  }
+
+  function updateNavigation() {
+    nav.forEach(function (button) {
+      button.classList.toggle("active", button.dataset.view === view);
+    });
+  }
 
   function render() {
-    document.querySelectorAll(".nav-link").forEach(function (b) {
-      b.classList.toggle("active", b.dataset.view === view || (view === "review" && b.dataset.view === "boxes"));
-    });
-    if (view === "overview") renderOverview();
+    updateNavigation();
+    if (view === "home") renderHome();
+    else if (view === "box") renderBox();
     else if (view === "library") renderLibrary();
-    else if (view === "boxes") renderBoxes();
-    else if (view === "review") renderReview();
+    else if (view === "add") renderAdd();
   }
 
-  function renderOverview() {
-    const totalTracked = trackedWords().length;
-    const due = dueWords().length;
-    const mastered = countInBox(4);
-    const todayCount = studiedToday();
-    const boxMarkup = BOXES.map(function (b, i) {
-      const n = i + 1;
-      const words = boxWords(n);
-      const dueCount = dueWords(n).length;
-      const pills = words.slice(0, 3).map(function (w) { return '<span class="word-pill">' + esc(w.word) + '</span>'; }).join("");
-      return '<article class="box-card ' + b.color + '">' +
-        '<div class="box-head"><span class="box-number">CASE ' + String(n).padStart(2, "0") + '</span><span class="box-count">' + words.length + '</span></div>' +
-        '<h3>' + b.title + '</h3><p class="box-desc">' + b.desc + '</p>' +
-        '<div class="box-preview">' + (pills || '<span class="word-pill">Encore vide</span>') + (words.length > 3 ? '<span class="word-pill">+' + (words.length - 3) + '</span>' : '') + '</div>' +
-        '<div class="box-actions"><span class="box-due">' + dueCount + ' à réviser</span><button class="button button-small button-quiet" data-box-review="' + n + '">Réviser →</button></div></article>';
+  function renderHome() {
+    const tiles = BOXES.map(function (box, index) {
+      const number = index + 1;
+      const count = wordsInBox(number).length;
+      return '<button class="box-tile ' + box.color + '" data-action="open-box" data-box="' + number + '">' +
+        '<div class="box-tile-top"><span class="box-icon">' + icon(box.icon) + '</span><span class="box-index">0' + number + '</span></div>' +
+        '<div class="box-tile-bottom"><div><h2>' + box.title + '</h2><span class="box-count">' + count + '</span><span class="box-count-label">' + (count === 1 ? "mot" : "mots") + '</span></div><span class="box-arrow">↗</span></div>' +
+      '</button>';
     }).join("");
-    const newWords = WORDS.filter(function (w) { return !state.cards[w.id]; }).slice(0, 4);
-    const suggestions = newWords.map(function (w) {
-      return '<div class="today-row"><div><div class="today-word">' + esc(w.word) + '</div><div class="today-meta">' + esc(w.meaning) + '</div></div>' + levelBadge(w.level) + '<button class="button button-small button-outline" data-add-id="' + esc(w.id) + '">Ajouter</button></div>';
-    }).join("");
+
     main.innerHTML =
-      '<section class="hero"><div><span class="eyebrow">VOTRE ESPACE DE VOCABULAIRE</span><h1>Les bons mots.<br><span style="color:var(--purple)">Au bon moment.</span></h1><p>Une méthode simple pour transformer 1 000 mots français en vocabulaire durable.</p></div>' +
-      '<div class="hero-side"><div class="goal-chip"><b>' + totalTracked + ' / 1 000</b><span>mots dans votre parcours</span></div><button class="button button-primary" data-view="library">Explorer les mots <span>→</span></button></div></section>' +
-      '<section class="stats-grid">' +
-      '<div class="stat-card"><div><div class="stat-label">Mots dans le parcours</div><div class="stat-value">' + totalTracked + '</div></div><div class="stat-icon">▤</div></div>' +
-      '<div class="stat-card"><div><div class="stat-label">À réviser maintenant</div><div class="stat-value">' + due + '</div></div><div class="stat-icon">↻</div></div>' +
-      '<div class="stat-card"><div><div class="stat-label">Mots maîtrisés</div><div class="stat-value">' + mastered + '</div></div><div class="stat-icon">✓</div></div>' +
-      '<div class="stat-card"><div><div class="stat-label">Révisions aujourd’hui</div><div class="stat-value">' + todayCount + '</div></div><div class="stat-icon">✦</div></div></section>' +
-      '<div class="section-heading"><div><h2>Votre méthode en quatre cases</h2><p>Faites avancer les mots à mesure que vous les retenez.</p></div><button class="button button-outline button-small" data-view="boxes">Voir les quatre cases →</button></div>' +
-      '<section class="box-grid">' + boxMarkup + '</section>' +
-      '<section class="split-layout"><div class="panel"><h3 class="panel-title">Votre prochaine session</h3><p class="panel-subtitle">' + (due ? due + ' mot(s) vous attendent. Une courte session suffit pour garder le rythme.' : 'Aucun mot en attente. Ajoutez quelques mots à votre parcours pour commencer.') + '</p>' +
-      (due ? '<button class="button button-primary" id="start-review">Commencer la révision <span>→</span></button>' : '<button class="button button-primary" data-view="library">Choisir mes premiers mots <span>→</span></button>') +
-      '<div style="margin-top:17px;font-size:10px;color:#9aa2af">Objectif quotidien indicatif : ' + state.goal + ' cartes.</div></div>' +
-      '<div class="panel"><h3 class="panel-title">À découvrir</h3><p class="panel-subtitle">Quelques mots de votre bibliothèque pour démarrer.</p>' +
-      (suggestions || '<div class="empty-state"><h3>Vous avez tout ajouté</h3><p>Bravo ! Votre bibliothèque personnelle est prête.</p></div>') +
-      '</div></section>';
-    bindCommon();
-    document.getElementById("start-review")?.addEventListener("click", function () { startReview(); });
-    main.querySelectorAll("[data-box-review]").forEach(function (b) { b.addEventListener("click", function () { startReview(Number(b.dataset.boxReview)); }); });
-    main.querySelectorAll("[data-add-id]").forEach(function (b) { b.addEventListener("click", function () { const w = wordById(b.dataset.addId); if (w) addToBox(w); }); });
+      '<div class="home-head"><h1 class="home-title">4BOX</h1><span class="home-total">' + trackedWords().length + ' / 1 000 mots</span></div>' +
+      '<section class="home-grid" aria-label="Les quatre cases">' + tiles + '</section>';
+  }
+
+  function renderBox() {
+    const box = BOXES[activeBox - 1];
+    const words = wordsInBox(activeBox);
+    if (!words.length) {
+      main.innerHTML =
+        '<button class="back-button" data-action="home">' + icon("back") + ' 4BOX</button>' +
+        '<div class="box-detail-head"><div class="box-detail-title"><span class="box-detail-mark" style="background:' + box.tint + ';color:' + box.ink + '">' + icon(box.icon) + '</span><h1>' + box.title + '</h1></div><span class="word-position">0 mot</span></div>' +
+        '<section class="empty-state"><div class="empty-icon">' + icon("card") + '</div><h2>Cette case est vide</h2><p>Choisissez des mots dans la bibliothèque pour commencer.</p><button class="primary-button" data-action="library">Ouvrir la bibliothèque <span>→</span></button></section>';
+      return;
+    }
+
+    let index = words.findIndex(function (word) { return word.id === activeWordId; });
+    if (index < 0) {
+      index = 0;
+      activeWordId = words[0].id;
+    }
+    const word = words[index];
+    const examples = (word.examples || []).slice(0,3).map(function (sentence) {
+      return '<div class="example-line"><span class="example-dot"></span><span>' + escapeHTML(sentence) + '</span></div>';
+    }).join("");
+
+    main.innerHTML =
+      '<button class="back-button" data-action="home">' + icon("back") + ' 4BOX</button>' +
+      '<div class="box-detail-head"><div class="box-detail-title"><span class="box-detail-mark" style="background:' + box.tint + ';color:' + box.ink + '">' + icon(box.icon) + '</span><h1>' + box.title + '</h1></div><span class="word-position">' + (index + 1) + ' / ' + words.length + '</span></div>' +
+      '<div class="word-card-wrap">' +
+        '<article class="word-card" id="swipe-card" data-word-id="' + escapeHTML(word.id) + '" aria-label="Carte de vocabulaire, faites glisser vers la gauche ou la droite pour changer de case">' +
+          '<div class="word-card-top"><div class="word-tags"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><span class="tag">' + posName(word.pos) + '</span></div><span class="word-number">0' + activeBox + ' BOX</span></div>' +
+          '<h2 class="word-title">' + escapeHTML(word.word) + '</h2>' +
+          '<p class="word-meaning">' + escapeHTML(word.meaning || "Définition à compléter") + '</p>' +
+          '<div class="examples">' + examples + '</div>' +
+        '</article>' +
+      '</div>' +
+      '<div class="move-controls">' +
+        '<button class="move-button" data-action="move" data-direction="-1">' + icon("back") + '<span>' + (activeBox === 1 ? "Rester ici" : "Box " + (activeBox - 1)) + '</span></button>' +
+        '<button class="move-button primary" data-action="move" data-direction="1"><span>' + (activeBox === 4 ? "Rester ici" : "Box " + (activeBox + 1)) + '</span>' + icon("next") + '</button>' +
+      '</div>' +
+      '<p class="swipe-hint">Glissez à gauche ou à droite pour déplacer ce mot</p>' +
+      (words.length > 1 ? '<button class="skip-word" data-action="skip-word">Voir le mot suivant</button>' : '');
+
+    attachSwipe();
+  }
+
+  function moveActiveWord(direction) {
+    const words = wordsInBox(activeBox);
+    if (!words.length) return;
+    const word = words.find(function (item) { return item.id === activeWordId; }) || words[0];
+    const targetBox = Math.max(1, Math.min(4, activeBox + direction));
+
+    if (targetBox === activeBox) {
+      const card = document.getElementById("swipe-card");
+      if (card) {
+        card.classList.remove("boundary-nudge");
+        void card.offsetWidth;
+        card.classList.add("boundary-nudge");
+      }
+      return;
+    }
+
+    const oldIndex = words.findIndex(function (item) { return item.id === word.id; });
+    state.cards[word.id].box = targetBox;
+    state.cards[word.id].dueAt = Date.now() + (targetBox === 1 ? 0 : targetBox === 2 ? 86400000 : targetBox === 3 ? 3 * 86400000 : 7 * 86400000);
+    saveState();
+
+    const remaining = wordsInBox(activeBox);
+    if (remaining.length) {
+      activeWordId = remaining[Math.min(oldIndex, remaining.length - 1)].id;
+    } else {
+      activeWordId = null;
+    }
+    showToast("Mot déplacé vers la box " + targetBox);
+    renderBox();
+  }
+
+  function attachSwipe() {
+    const card = document.getElementById("swipe-card");
+    if (!card) return;
+    card.addEventListener("pointerdown", function (event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      pointerOrigin = {x:event.clientX,y:event.clientY};
+    });
+    card.addEventListener("pointerup", function (event) {
+      if (!pointerOrigin) return;
+      const dx = event.clientX - pointerOrigin.x;
+      const dy = event.clientY - pointerOrigin.y;
+      pointerOrigin = null;
+      if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      moveActiveWord(dx > 0 ? 1 : -1);
+    });
+    card.addEventListener("pointercancel", function () { pointerOrigin = null; });
   }
 
   function renderLibrary() {
-    const base = allWords().filter(function (w) {
-      const matchesQuery = !query || (w.word + " " + w.meaning + " " + (w.topic || "")).toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr"));
-      const matchesLevel = levelFilter === "ALL" || w.level === levelFilter;
-      const matchesMode = libraryMode === "all" || !!state.cards[w.id];
-      return matchesQuery && matchesLevel && matchesMode;
+    const filtered = WORDS.filter(function (word) {
+      const text = (word.word + " " + word.meaning + " " + (word.topic || "")).toLocaleLowerCase("fr");
+      return (!query || text.includes(query.toLocaleLowerCase("fr"))) &&
+        (levelFilter === "ALL" || word.level === levelFilter);
     });
-    const pages = Math.max(1, Math.ceil(base.length / 12));
-    if (page >= pages) page = pages - 1;
-    const items = base.slice(page * 12, page * 12 + 12);
-    const cards = items.map(function (w) {
-      const stateForWord = cardState(w.id);
-      const examples = (w.examples || []).slice(0, 3).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join("");
-      return '<article class="vocab-card"><div class="vocab-card-top">' + levelBadge(w.level) + '<span class="pos-label">' + posLabel(w.pos) + (w.topic ? ' · ' + esc(w.topic) : '') + '</span></div>' +
-        '<h3>' + esc(w.word) + '</h3><div class="vocab-meaning">' + esc(w.meaning || "Sens à compléter") + '</div>' +
-        '<ul class="card-examples">' + examples + '</ul><div class="vocab-card-bottom">' +
-        '<a class="dictionary-link" target="_blank" rel="noopener" href="https://fr.wiktionary.org/wiki/' + encodeURIComponent(w.word) + '">Dictionnaire ↗</a>' +
-        (stateForWord ? '<span class="word-pill">Case ' + stateForWord.box + '</span>' : '<button class="button button-small button-quiet" data-add-id="' + esc(w.id) + '">+ Ajouter</button>') +
-        '</div></article>';
+    const perPage = 24;
+    const pageCount = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (libraryPage >= pageCount) libraryPage = pageCount - 1;
+    const pageWords = filtered.slice(libraryPage * perPage, (libraryPage + 1) * perPage);
+
+    const list = pageWords.map(function (word) {
+      const added = !!state.cards[word.id];
+      return '<article class="library-word"><div class="library-word-main"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><h3>' + escapeHTML(word.word) + '</h3><p>' + escapeHTML(word.meaning) + '</p></div>' +
+        '<button class="add-to-box' + (added ? " added" : "") + '" data-action="add-library-word" data-id="' + escapeHTML(word.id) + '" aria-label="' + (added ? "Déjà ajouté" : "Ajouter " + escapeHTML(word.word)) + '" title="' + (added ? "Déjà ajouté" : "Ajouter à la box 1") + '"' + (added ? " disabled" : "") + '>' + (added ? "✓" : "+") + '</button></article>';
     }).join("");
+
     main.innerHTML =
-      '<section class="hero"><div><span class="eyebrow">LA BIBLIOTHÈQUE</span><h1>1 000 mots à<br><span style="color:var(--purple)">faire vôtres.</span></h1><p>Choisissez les mots utiles pour vous. Chaque carte contient un sens et trois phrases en contexte.</p></div><div class="hero-side"><div class="goal-chip"><b>' + WORDS.length + '</b><span>mots de départ</span></div><button class="button button-primary" id="open-add">+ Créer une carte</button></div></section>' +
-      '<div class="library-toolbar"><div class="search-wrap"><input id="word-search" value="' + esc(query) + '" placeholder="Rechercher un mot, un sens ou un thème…" aria-label="Rechercher un mot"></div>' +
-      '<div class="level-tabs">' + ["ALL","B2","C1","C2"].map(function (l) { return '<button class="level-tab ' + (levelFilter === l ? "active" : "") + '" data-level="' + l + '">' + (l === "ALL" ? "Tous" : l) + '</button>'; }).join("") + '</div>' +
-      '<select id="library-mode" class="button button-outline" aria-label="Filtrer les mots"><option value="all"' + (libraryMode === "all" ? " selected" : "") + '>Tous les mots</option><option value="mine"' + (libraryMode === "mine" ? " selected" : "") + '>Mon parcours</option></select></div>' +
-      '<div class="section-heading"><div><h2>' + base.length + ' mots trouvés</h2><p>Ajoutez un mot à la case 1 pour commencer à le réviser.</p></div><span class="pos-label">Page ' + (page + 1) + ' / ' + pages + '</span></div>' +
-      (cards ? '<section class="library-grid">' + cards + '</section>' : '<div class="empty-state"><h3>Aucun mot trouvé</h3><p>Essayez un autre mot ou changez de filtre.</p></div>') +
-      '<div class="pagination"><button class="button button-small button-outline" id="prev-page"' + (page === 0 ? ' disabled' : '') + '>← Précédent</button><span>' + (page + 1) + ' / ' + pages + '</span><button class="button button-small button-outline" id="next-page"' + (page >= pages - 1 ? ' disabled' : '') + '>Suivant →</button></div>';
-    bindCommon();
-    document.getElementById("open-add").addEventListener("click", openAddModal);
-    document.getElementById("word-search").addEventListener("input", function (e) { query = e.target.value; page = 0; const pos = e.target.selectionStart; renderLibrary(); const input = document.getElementById("word-search"); input.focus(); input.setSelectionRange(pos, pos); });
-    main.querySelectorAll("[data-level]").forEach(function (b) { b.addEventListener("click", function () { levelFilter = b.dataset.level; page = 0; renderLibrary(); }); });
-    document.getElementById("library-mode").addEventListener("change", function (e) { libraryMode = e.target.value; page = 0; renderLibrary(); });
-    document.getElementById("prev-page").addEventListener("click", function () { page = Math.max(0, page - 1); renderLibrary(); });
-    document.getElementById("next-page").addEventListener("click", function () { page = Math.min(pages - 1, page + 1); renderLibrary(); });
-    main.querySelectorAll("[data-add-id]").forEach(function (b) { b.addEventListener("click", function () { const w = wordById(b.dataset.addId); if (w) addToBox(w); }); });
+      '<div class="page-head"><h1>Bibliothèque</h1><span class="subtle-count">' + filtered.length + ' mots</span></div>' +
+      '<div class="library-tools"><label class="search-box">' + icon("search") + '<input id="library-search" type="search" autocomplete="off" placeholder="Rechercher un mot…" value="' + escapeHTML(query) + '" aria-label="Rechercher un mot"></label>' +
+      '<div class="level-filters" aria-label="Filtrer par niveau">' +
+        ["ALL","B2","C1","C2"].map(function (level) { return '<button class="level-filter' + (levelFilter === level ? " active" : "") + '" data-action="filter-level" data-level="' + level + '">' + (level === "ALL" ? "Tous" : level) + '</button>'; }).join("") +
+      '</div></div>' +
+      '<section class="library-list">' + (list || '<div class="empty-state"><h2>Aucun mot trouvé</h2><p>Essayez une autre recherche.</p></div>') + '</section>' +
+      '<div class="library-footer"><span>' + (filtered.length ? ("Page " + (libraryPage + 1) + " / " + pageCount) : " ") + '</span><div class="page-buttons"><button class="page-button" data-action="page" data-step="-1"' + (libraryPage === 0 ? " disabled" : "") + '>Précédent</button><button class="page-button" data-action="page" data-step="1"' + (libraryPage >= pageCount - 1 ? " disabled" : "") + '>Suivant</button></div></div>';
   }
 
-  function renderBoxes() {
-    const cols = BOXES.map(function (b, i) {
-      const n = i + 1, words = boxWords(n);
-      const cards = words.slice(0, 9).map(function (w) {
-        const s = state.cards[w.id];
-        return '<div class="mini-word"><strong>' + esc(w.word) + '</strong><span>' + esc(w.meaning) + ' · ' + (s.dueAt <= Date.now() ? 'À réviser' : dateLabel(s.dueAt)) + '</span></div>';
-      }).join("");
-      return '<section class="box-column ' + b.color + '"><div class="column-head"><span class="column-title">' + String(n).padStart(2, "0") + ' · ' + b.title + '</span><span class="column-count">' + words.length + '</span></div>' +
-        (cards || '<div class="empty-box">Cette case est vide.<br>Ajoutez des mots depuis la bibliothèque.</div>') +
-        (words.length > 9 ? '<p class="pos-label">+' + (words.length - 9) + ' autres mots</p>' : '') +
-        '<button class="button button-small button-quiet" style="width:100%;margin-top:7px" data-review-box="' + n + '">Réviser cette case →</button></section>';
-    }).join("");
+  function renderAdd() {
+    if (!addUnlocked) {
+      main.innerHTML =
+        '<div class="gate-wrap"><section class="gate-card"><div class="gate-icon">' + icon("lock") + '</div><h1>Ajouter un mot</h1><p>Cette section est réservée. Entrez votre code pour continuer.</p>' +
+        '<form id="code-form"><label class="field-label" for="access-code">Code d’accès</label><input class="text-field" id="access-code" name="code" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••••" maxlength="8" required><div id="gate-error" class="gate-error" role="status"></div><button class="primary-button" type="submit">Continuer <span>→</span></button></form></section></div>';
+      return;
+    }
+
     main.innerHTML =
-      '<section class="hero"><div><span class="eyebrow">VOTRE SYSTÈME DE MÉMORISATION</span><h1>Quatre cases.<br><span style="color:var(--purple)">Un mot à la fois.</span></h1><p>Les mots avancent quand vous vous en souvenez. Un oubli les ramène à la première case.</p></div><div class="hero-side"><button class="button button-primary" data-view="library">+ Ajouter des mots</button></div></section>' +
-      '<div class="boxes-board">' + cols + '</div><p class="small-note" style="margin-top:18px">Les cartes sont enregistrées sur cet appareil. Touchez « Réviser » pour faire avancer ou recommencer un mot. Vous pouvez aussi utiliser le glissement sur mobile.</p>';
-    bindCommon();
-    main.querySelectorAll("[data-review-box]").forEach(function (b) { b.addEventListener("click", function () { startReview(Number(b.dataset.reviewBox)); }); });
+      '<div class="page-head"><h1>Nouvelle carte</h1><span class="subtle-count">Mot personnel</span></div>' +
+      '<section class="add-card"><form id="add-word-form">' +
+      '<label class="field-label" for="new-word">Mot français</label><input class="text-field" id="new-word" name="word" maxlength="60" placeholder="Ex. : perspicace" required>' +
+      '<div class="form-grid"><div><label class="field-label" for="new-meaning">Définition / sens</label><input class="text-field" id="new-meaning" name="meaning" maxlength="160" placeholder="Sens du mot" required></div><div><label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select></div></div>' +
+      '<label class="field-label" for="new-pos">Catégorie grammaticale</label><select class="select-field" id="new-pos" name="pos"><option value="nom">Nom</option><option value="verbe">Verbe</option><option value="adj">Adjectif</option><option value="adv">Adverbe</option></select>' +
+      '<h2 class="form-section-title">Trois phrases utiles</h2>' +
+      '<label class="field-label" for="new-example-1">Phrase 1</label><input class="text-field" id="new-example-1" name="example1" placeholder="Une phrase naturelle en français" required>' +
+      '<label class="field-label" for="new-example-2">Phrase 2</label><input class="text-field" id="new-example-2" name="example2" placeholder="Une deuxième phrase" required>' +
+      '<label class="field-label" for="new-example-3">Phrase 3</label><input class="text-field" id="new-example-3" name="example3" placeholder="Une troisième phrase" required>' +
+      '<p class="small-note">Votre mot sera ajouté directement à la première box.</p><button class="primary-button" type="submit">Créer la carte <span>→</span></button></form></section>';
   }
 
-  function startReview(box) {
-    selectedBox = box || null;
-    reviewQueue = dueWords(selectedBox);
-    reviewIndex = 0;
-    revealed = false;
-    view = "review";
+  function addWordToBoxOne(word) {
+    if (state.cards[word.id]) {
+      showToast("Ce mot est déjà dans vos box.");
+      return;
+    }
+    state.cards[word.id] = {
+      box:1,
+      dueAt:Date.now(),
+      addedAt:Date.now(),
+      reviews:0,
+      correct:0
+    };
+    saveState();
     render();
-  }
-  function renderReview() {
-    if (reviewIndex >= reviewQueue.length) {
-      main.innerHTML = '<div class="review-shell"><div class="review-complete"><div class="complete-icon">✓</div><h2>Session terminée.</h2><p>' + (reviewQueue.length ? 'Vous avez révisé ' + reviewQueue.length + ' mot(s). Votre mémoire vous remercie.' : 'Aucun mot ne vous attend dans cette case pour le moment.') + '</p><button class="button button-primary" data-view="overview">Retour au tableau de bord</button> <button class="button button-outline" data-view="library">Choisir de nouveaux mots</button></div></div>';
-      bindCommon(); return;
-    }
-    const w = reviewQueue[reviewIndex], s = cardState(w.id);
-    const examples = (w.examples || []).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join("");
-    main.innerHTML = '<div class="review-shell"><div class="review-top"><button class="text-button" id="exit-review">← Quitter la révision</button><span class="review-progress">Carte ' + (reviewIndex + 1) + ' sur ' + reviewQueue.length + '</span></div>' +
-      '<div class="progress-track"><div class="progress-fill" style="width:' + Math.round((reviewIndex / Math.max(1, reviewQueue.length)) * 100) + '%"></div></div>' +
-      '<article class="review-card" id="swipe-card"><span class="eyebrow">CASE ' + String(s.box).padStart(2, "0") + ' · ' + esc(w.level) + '</span><div class="review-word">' + esc(w.word) + '</div><div class="pos-label">' + posLabel(w.pos) + '</div>' +
-      (revealed ? '<div class="review-meaning">' + esc(w.meaning) + '</div><ul class="review-examples">' + examples + '</ul>' : '<button class="button button-quiet reveal-button" id="reveal-answer">Révéler le sens <span>↓</span></button><p class="review-hint">Essayez de vous rappeler le sens avant de révéler la réponse.</p>') +
-      '</article>' +
-      (revealed ? '<div class="review-actions"><button class="button button-outline" id="didnt-remember">← À revoir</button><button class="button button-primary" id="remembered">Je m’en souviens ✓</button></div><p class="review-hint">Sur mobile : glissez à gauche pour recommencer, à droite pour avancer.</p>' : '') +
-      '</div>';
-    document.getElementById("exit-review").addEventListener("click", function () { view = selectedBox ? "boxes" : "overview"; render(); });
-    document.getElementById("reveal-answer")?.addEventListener("click", function () { revealed = true; renderReview(); });
-    document.getElementById("remembered")?.addEventListener("click", function () { recordResult(true); });
-    document.getElementById("didnt-remember")?.addEventListener("click", function () { recordResult(false); });
-    const card = document.getElementById("swipe-card");
-    card.addEventListener("pointerdown", function (e) { pointerStart = e.clientX; });
-    card.addEventListener("pointerup", function (e) {
-      if (!revealed || pointerStart === null) return;
-      const dx = e.clientX - pointerStart;
-      if (dx > 85) recordResult(true);
-      if (dx < -85) recordResult(false);
-      pointerStart = null;
-    });
-  }
-  function recordResult(remembered) {
-    const w = reviewQueue[reviewIndex], s = state.cards[w.id];
-    if (!s) return;
-    const today = new Date().toISOString().slice(0, 10);
-    s.reviews = (s.reviews || 0) + 1;
-    if (remembered) {
-      s.correct = (s.correct || 0) + 1;
-      const previousBox = s.box;
-      s.box = Math.min(4, s.box + 1);
-      const delay = previousBox === 1 ? 1 : previousBox === 2 ? 3 : previousBox === 3 ? 7 : 30;
-      s.dueAt = Date.now() + delay * DAY;
-    } else {
-      s.box = 1;
-      s.dueAt = Date.now() + 10 * 60 * 1000;
-    }
-    s.lastReviewedAt = Date.now();
-    state.reviewedDates = state.reviewedDates || [];
-    state.reviewedDates.push(today);
-    if (state.lastStudyDate !== today) {
-      const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10);
-      state.streak = state.lastStudyDate === yesterday ? (state.streak || 0) + 1 : 1;
-      state.lastStudyDate = today;
-    }
-    save();
-    reviewIndex++;
-    revealed = false;
-    renderReview();
+    showToast("Mot ajouté à la box 1");
   }
 
-  function openAddModal() {
-    document.getElementById("modal-backdrop").classList.remove("hidden");
-    document.getElementById("custom-word").focus();
-  }
-  function closeAddModal() { document.getElementById("modal-backdrop").classList.add("hidden"); }
-  function saveCustomWord(event) {
+  function handleCodeSubmit(event) {
     event.preventDefault();
-    const word = document.getElementById("custom-word").value.trim();
-    const meaning = document.getElementById("custom-meaning").value.trim();
-    if (!word || !meaning) return;
-    const id = "custom-" + Date.now();
-    const examples = [1,2,3].map(function (n) { return document.getElementById("custom-example-" + n).value.trim(); });
-    const custom = { id:id, word:word, meaning:meaning, level:document.getElementById("custom-level").value, pos:document.getElementById("custom-pos").value, topic:"Mes mots", examples:examples, source:"Carte personnelle" };
-    state.customWords.push(custom);
-    state.cards[id] = { box:1, dueAt:Date.now(), addedAt:Date.now(), reviews:0, correct:0 };
-    save(); closeAddModal(); document.getElementById("word-form").reset(); view = "boxes"; render();
-    toast("Votre carte a été créée et ajoutée à la case 1.");
+    const input = document.getElementById("access-code");
+    const error = document.getElementById("gate-error");
+    if (input.value === ADD_CODE) {
+      addUnlocked = true;
+      renderAdd();
+      document.getElementById("new-word").focus();
+    } else {
+      error.textContent = "Code incorrect. Réessayez.";
+      input.value = "";
+      input.focus();
+    }
   }
 
-  function bindCommon() {
-    main.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { view = b.dataset.view; render(); }); });
-  }
-  document.querySelectorAll(".nav-link").forEach(function (b) { b.addEventListener("click", function () { view = b.dataset.view; render(); }); });
-  document.getElementById("add-word-shortcut").addEventListener("click", openAddModal);
-  document.getElementById("close-modal").addEventListener("click", closeAddModal);
-  document.getElementById("modal-backdrop").addEventListener("click", function (e) { if (e.target.id === "modal-backdrop") closeAddModal(); });
-  document.getElementById("word-form").addEventListener("submit", saveCustomWord);
-  document.getElementById("open-method").addEventListener("click", function () { document.getElementById("info-backdrop").classList.remove("hidden"); });
-  document.getElementById("close-info").addEventListener("click", function () { document.getElementById("info-backdrop").classList.add("hidden"); });
-  document.getElementById("info-backdrop").addEventListener("click", function (e) { if (e.target.id === "info-backdrop") e.currentTarget.classList.add("hidden"); });
-  if (!WORDS.length) {
-    main.innerHTML = '<div class="empty-state"><h3>La bibliothèque est en préparation</h3><p>Le fichier de vocabulaire n’a pas encore été chargé.</p></div>';
-  } else {
+  function handleAddWord(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const word = String(formData.get("word") || "").trim();
+    const duplicate = allWords().some(function (item) {
+      return item.word.toLocaleLowerCase("fr") === word.toLocaleLowerCase("fr");
+    });
+    if (duplicate) {
+      showToast("Ce mot existe déjà dans votre collection.");
+      return;
+    }
+
+    const id = "custom-" + Date.now();
+    const custom = {
+      id:id,
+      word:word,
+      meaning:String(formData.get("meaning") || "").trim(),
+      level:String(formData.get("level") || "C1"),
+      pos:String(formData.get("pos") || "nom"),
+      topic:"Mes mots",
+      examples:[
+        String(formData.get("example1") || "").trim(),
+        String(formData.get("example2") || "").trim(),
+        String(formData.get("example3") || "").trim()
+      ],
+      source:"Carte personnelle"
+    };
+    state.customWords.push(custom);
+    state.cards[id] = {box:1,dueAt:Date.now(),addedAt:Date.now(),reviews:0,correct:0};
+    saveState();
+    addUnlocked = false;
+    activeBox = 1;
+    activeWordId = id;
+    view = "box";
     render();
-    if (WORDS.length !== 1000) console.warn("4BOX expected 1000 seed words; found " + WORDS.length);
+    showToast("Votre carte est dans la box 1");
   }
+
+  function showToast(message) {
+    const region = document.getElementById("toast-region");
+    if (!region) return;
+    region.innerHTML = '<div class="toast">' + escapeHTML(message) + '</div>';
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { region.innerHTML = ""; }, 2200);
+  }
+
+  main.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-action]");
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+
+    if (action === "home") {
+      setView("home");
+    } else if (action === "library") {
+      setView("library");
+    } else if (action === "open-box") {
+      activeBox = Number(button.dataset.box);
+      activeWordId = wordsInBox(activeBox)[0]?.id || null;
+      view = "box";
+      render();
+    } else if (action === "move") {
+      moveActiveWord(Number(button.dataset.direction));
+    } else if (action === "skip-word") {
+      const words = wordsInBox(activeBox);
+      const index = words.findIndex(function (word) { return word.id === activeWordId; });
+      if (words.length > 1) {
+        activeWordId = words[(index + 1) % words.length].id;
+        renderBox();
+      }
+    } else if (action === "add-library-word") {
+      const word = wordById(button.dataset.id);
+      if (word) addWordToBoxOne(word);
+    } else if (action === "filter-level") {
+      levelFilter = button.dataset.level;
+      libraryPage = 0;
+      renderLibrary();
+    } else if (action === "page") {
+      libraryPage = Math.max(0, libraryPage + Number(button.dataset.step));
+      renderLibrary();
+    }
+  });
+
+  main.addEventListener("input", function (event) {
+    if (event.target.id === "library-search") {
+      query = event.target.value;
+      libraryPage = 0;
+      const cursor = event.target.selectionStart;
+      renderLibrary();
+      const input = document.getElementById("library-search");
+      input.focus();
+      input.setSelectionRange(cursor, cursor);
+    }
+  });
+
+  main.addEventListener("submit", function (event) {
+    if (event.target.id === "code-form") handleCodeSubmit(event);
+    if (event.target.id === "add-word-form") handleAddWord(event);
+  });
+
+  nav.forEach(function (button) {
+    button.addEventListener("click", function () {
+      setView(button.dataset.view);
+    });
+  });
+
+  document.querySelector(".brand").addEventListener("click", function (event) {
+    event.preventDefault();
+    setView("home");
+  });
+
+  if (WORDS.length !== 1000) {
+    console.warn("4BOX expected 1,000 seed vocabulary cards; found " + WORDS.length);
+  }
+  render();
 })();
