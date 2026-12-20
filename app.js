@@ -240,6 +240,9 @@
       const text = (word.word + " " + word.meaning + " " + (word.topic || "")).toLocaleLowerCase("fr");
       return (!query || text.includes(query.toLocaleLowerCase("fr"))) &&
         (levelFilter === "ALL" || word.level === levelFilter);
+    }).sort(function (a, b) {
+      // Available words stay at the top; already-added words move to the bottom.
+      return Number(!!state.cards[a.id]) - Number(!!state.cards[b.id]);
     });
     const perPage = 24;
     const pageCount = Math.max(1, Math.ceil(filtered.length / perPage));
