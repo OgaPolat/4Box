@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="description" content="4BOX — apprenez et mémorisez 1 000 mots français avec une méthode simple en quatre cases.">
+  <title>4BOX — French vocabulary, made memorable</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" data-view="overview" aria-label="4BOX accueil">
+        <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+        <span>4BOX</span>
+      </a>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <button class="nav-link active" data-view="overview">Vue d’ensemble</button>
+        <button class="nav-link" data-view="boxes">Mes quatre cases</button>
+        <button class="nav-link" data-view="library">Bibliothèque</button>
+      </nav>
+      <div class="topbar-actions">
+        <span class="sync-label"><span class="sync-dot"></span> Sauvegardé sur cet appareil</span>
+        <button class="avatar-button" id="add-word-shortcut" aria-label="Ajouter un mot">+</button>
+      </div>
+    </header>
+
+    <main id="app-main" class="main-content" aria-live="polite">
+      <section class="loading-state">
+        <span class="loader"></span>
+        <p>Préparation de votre espace 4BOX…</p>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>4BOX <span class="footer-dot">·</span> Apprendre moins au hasard, retenir plus longtemps.</span>
+      <button class="text-button" id="open-method">Comment fonctionne la méthode ?</button>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div><span class="eyebrow">VOTRE VOCABULAIRE</span><h2 id="modal-title">Ajouter un mot</h2></div>
+        <button class="icon-button" id="close-modal" aria-label="Fermer">×</button>
+      </div>
+      <form id="word-form" class="word-form">
+        <label>Mot français<input id="custom-word" required maxlength="60" placeholder="Ex. : perspicace"></label>
+        <div class="form-row">
+          <label>Sens / définition (anglais)<input id="custom-meaning" required maxlength="140" placeholder="Ex. : insightful; perceptive"></label>
+          <label>Niveau<select id="custom-level"><option>B2</option><option selected>C1</option><option>C2</option></select></label>
+        </div>
+        <label>Catégorie<select id="custom-pos"><option value="nom">Nom</option><option value="verbe">Verbe</option><option value="adj">Adjectif</option><option value="adv">Adverbe</option></select></label>
+        <div class="example-inputs">
+          <label>Phrase utile 1<input id="custom-example-1" required placeholder="Une phrase naturelle en français"></label>
+          <label>Phrase utile 2<input id="custom-example-2" required placeholder="Une deuxième phrase"></label>
+          <label>Phrase utile 3<input id="custom-example-3" required placeholder="Une troisième phrase"></label>
+        </div>
+        <p class="form-hint">Votre carte sera ajoutée à la case 1 pour commencer la mémorisation.</p>
+        <button class="button button-primary form-submit" type="submit">Ajouter à ma case 1 <span>→</span></button>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop hidden" id="info-backdrop">
+    <section class="modal method-modal" role="dialog" aria-modal="true" aria-labelledby="method-title">
+      <div class="modal-head">
+        <div><span class="eyebrow">LA MÉTHODE 4BOX</span><h2 id="method-title">Quatre cases. Une mémoire plus solide.</h2></div>
+        <button class="icon-button" id="close-info" aria-label="Fermer">×</button>
+      </div>
+      <p>Chaque mot commence dans la case 1. Quand vous le retrouvez sans aide, il avance d’une case. En cas d’hésitation, il retourne à la première case.</p>
+      <div class="method-steps">
+        <div><b>01 · Découvrir</b><span>À revoir chaque jour.</span></div>
+        <div><b>02 · Apprendre</b><span>Révision après 1 jour.</span></div>
+        <div><b>03 · Consolider</b><span>Révision après 3 jours.</span></div>
+        <div><b>04 · Maîtriser</b><span>Révision espacée après 7 puis 30 jours.</span></div>
+      </div>
+      <p class="small-note">Les intervalles sont des réglages simples de départ. Votre progression est enregistrée dans le navigateur de cet appareil.</p>
+    </section>
+  </div>
+
+  <script src="data/vocabulary.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
