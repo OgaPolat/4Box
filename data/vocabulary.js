@@ -34,19 +34,20 @@ function splitRows(s) {
 function buildExamples(entry) {
   const w = entry.word;
   if (entry.pos === "nom") {
-    const vowel = /^[aeiouàâäéèêëîïôöùûüÿh]/i.test(w);
+    const vowel = /^[aeiouàâäéèêëîïôöùûü]/i.test(w);
+    const article = vowel ? "cet " : (entry.gender === "f" ? "cette " : "ce ");
     const obj = vowel ? "l'" + w : (entry.gender === "f" ? "la " + w : "le " + w);
     const prep = vowel ? "de l'" + w : (entry.gender === "f" ? "de la " + w : "du " + w);
     return [
-      "La question " + prep + " mérite une attention particulière.",
-      "Cette réflexion aide à mieux comprendre " + obj + ".",
-      "Son analyse " + prep + " apporte un éclairage nouveau."
+      article + w + " mérite une attention particulière.",
+      "Il est important de comprendre " + obj + " avant de prendre une décision.",
+      "Nous devons tenir compte " + prep + " dans notre réflexion."
     ];
   }
   if (entry.pos === "verbe") return [
-    "Il convient de " + w + " avant de prendre une décision.",
-    "Nous devons apprendre à " + w + " avec discernement.",
-    "Il ne suffit pas de " + w + " : encore faut-il agir."
+    "Il vaut mieux " + w + " après avoir vérifié les faits.",
+    "Avant de " + w + ", il faut examiner les conséquences.",
+    "Dans cette situation, nous pouvons " + w + " sans précipitation."
   ];
   if (entry.pos === "adj") return [
     "Un argument " + w + " peut faire évoluer le débat.",
@@ -80,10 +81,9 @@ function uniqueByWord(list) {
 function pickLevel(level, quotas) {
   const picked = [];
   ["nom", "verbe", "adj", "adv"].forEach(function (pos) {
-    let pool = uniqueByWord(byLevel[level].filter(function (e) { return e.pos === pos; }));
-    if (level === "C2" && pos === "adv") {
-      pool = pool.filter(function (e) { return !e.word.includes(" "); });
-    }
+    let pool = uniqueByWord(byLevel[level].filter(function (e) {
+      return e.pos === pos && !e.word.includes(" ") && !(pos === "verbe" && /^(se |s\u0027)/.test(e.word));
+    }));
     const needed = quotas[pos];
     if (pool.length < needed) {
       throw new Error(level + " " + pos + ": " + pool.length + " unique cards available; " + needed + " required.");
