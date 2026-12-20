@@ -175,3 +175,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .box-count{font-size:29px}
   .word-card{padding:22px 18px}
 }
+.skip-word{display:block;margin:13px auto 0;padding:9px 13px;border:0;border-radius:10px;background:transparent;color:#93999c;font-size:11px;font-weight:600}
+.skip-word:hover{background:#fff;color:#4e5558}
+.boundary-nudge{animation:boundary .22s ease}
+@keyframes boundary{0%,100%{transform:translateX(0)}35%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
