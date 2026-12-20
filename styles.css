@@ -179,3 +179,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .skip-word:hover{background:#fff;color:#4e5558}
 .boundary-nudge{animation:boundary .22s ease}
 @keyframes boundary{0%,100%{transform:translateX(0)}35%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+
+.brand-logo{display:block;width:42px;height:42px;flex:none;object-fit:contain;border-radius:11px;background:#000}
+@media(max-width:680px){.brand-logo{width:37px;height:37px;border-radius:10px}}
