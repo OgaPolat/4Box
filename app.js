@@ -195,6 +195,7 @@
         '<button class="word-nav-button" data-action="navigate-word" data-direction="1"' + (words.length < 2 ? ' disabled' : '') + '><span>Suivant</span>' + icon("next") + '</button>' +
       '</div>');
 
+    cardEnterDirection = 0;
     attachSwipe();
     if (!word.definitionFr && !(editorial && editorial.definition)) loadFrenchDefinition(word);
   }
