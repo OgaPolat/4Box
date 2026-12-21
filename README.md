@@ -31,7 +31,9 @@ Open any box to see one large vocabulary card at a time.
 
 ## Vocabulary cards
 
-Each card has one French word, an estimated CEFR level, a grammatical category, a French definition retrieved from the French Wiktionnaire, and three original example sentences. There are no English translations. The definition is loaded when the card is first opened and cached on the device. If it cannot be retrieved, the card links directly to the French Wiktionnaire. The CEFR labels are pedagogical estimates, not official classifications of individual words.
+Each card has one French word, an estimated CEFR level, a grammatical category, a French definition, and three French example sentences. There are no English translations. For selected words, 4BOX displays an editorial definition and a second explanation in simpler French. These learner-friendly entries are stored in `data/definitions-fr.js`. Other words use the French Wiktionnaire as a reference source; a dictionary definition is not automatically presented as a simplified explanation. Definitions retrieved from the Wiktionnaire are cached on the device. The CEFR labels are pedagogical estimates, not official classifications of individual words.
+
+**Editorial quality rule:** definitions must be accurate, natural French; the simple explanation must restate the meaning with easier vocabulary (ideally B1–B2); examples must show a plausible use of the word. Do not add an English translation or disguise an unreviewed dictionary extract as a learner-friendly explanation. The editorial dictionary currently starts with a reviewed set of advanced words and is designed to grow progressively.
 
 The initial collection contains 1,000 words:
 - 400 B2
