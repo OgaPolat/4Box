@@ -162,6 +162,9 @@
       activeWordId = words[0].id;
     }
     const word = words[index];
+    const editorial = getEditorialDefinition(word);
+    const displayedDefinition = word.definitionFr || (editorial && editorial.definition) || "Recherche de la définition française…";
+    const simpleExplanation = word.explanationFr || (editorial && editorial.explanation) || "";
     const examples = (word.examples || []).slice(0,3).map(function (sentence) {
       return '<div class="example-line"><span class="example-dot"></span><span>' + escapeHTML(sentence) + '</span></div>';
     }).join("");
@@ -174,8 +177,8 @@
           '<div class="word-card-top"><div class="word-tags"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><span class="tag">' + posName(word.pos) + '</span></div><span class="word-number">0' + activeBox + ' BOX</span></div>' +
           '<div class="word-title-row"><h2 class="word-title">' + escapeHTML(word.word) + '</h2><button class="pronounce-button" type="button" data-action="speak-word" data-word="' + escapeHTML(word.word) + '" aria-label="Écouter la prononciation de ' + escapeHTML(word.word) + '" title="Écouter le mot">' + icon("volume") + '</button></div>' +
           '<section class="word-language-block">' +
-            '<div class="learning-field"><span class="field-kicker">DÉFINITION EN FRANÇAIS</span><p class="learning-copy" id="word-definition">' + escapeHTML(word.definitionFr || "Recherche de la définition française…") + '</p><a class="definition-source" id="word-definition-source" href="https://fr.wiktionary.org/wiki/' + encodeURIComponent(word.word) + '" target="_blank" rel="noopener noreferrer"' + (word.definitionFr ? ' hidden' : '') + '>Source : Wiktionnaire ↗</a></div>' +
-            (word.explanationFr ? '<div class="learning-field"><span class="field-kicker">EN MOTS SIMPLES</span><p class="learning-copy">' + escapeHTML(word.explanationFr) + '</p></div>' : '') +
+            '<div class="learning-field"><span class="field-kicker">DÉFINITION EN FRANÇAIS</span><p class="learning-copy" id="word-definition">' + escapeHTML(displayedDefinition) + '</p><a class="definition-source" id="word-definition-source" href="https://fr.wiktionary.org/wiki/' + encodeURIComponent(word.word) + '" target="_blank" rel="noopener noreferrer"' + ((word.definitionFr || (editorial && editorial.definition)) ? ' hidden' : '') + '>Consulter le Wiktionnaire ↗</a></div>' +
+            (simpleExplanation ? '<div class="learning-field"><span class="field-kicker">EN MOTS SIMPLES</span><p class="learning-copy">' + escapeHTML(simpleExplanation) + '</p></div>' : '') +
           '</section>' +
           '<div class="examples"><span class="field-kicker">EXEMPLES EN CONTEXTE</span>' + examples + '</div>' +
         '</article>' +
@@ -188,10 +191,15 @@
       (words.length > 1 ? '<button class="skip-word" data-action="skip-word">Voir le mot suivant</button>' : '');
 
     attachSwipe();
-    if (!word.definitionFr) loadFrenchDefinition(word);
+    if (!word.definitionFr && !(editorial && editorial.definition)) loadFrenchDefinition(word);
   }
 
-  const DEFINITION_CACHE_KEY = "fourbox-french-definitions-v2";
+  function getEditorialDefinition(word) {
+    const entries = window.FOURBOX_DEFINITIONS_FR || {};
+    return entries[String(word.word || "").toLocaleLowerCase("fr")] || null;
+  }
+
+  const DEFINITION_CACHE_KEY = "fourbox-french-definitions-v3";
 
   function frenchPartOfSpeech(word) {
     return {nom:"nom",verbe:"verbe",adj:"adjectif",adv:"adverbe"}[word.pos] || "";
