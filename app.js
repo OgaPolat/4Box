@@ -172,8 +172,12 @@
         '<article class="word-card" id="swipe-card" data-word-id="' + escapeHTML(word.id) + '" aria-label="Carte de vocabulaire, faites glisser vers la gauche ou la droite pour changer de case">' +
           '<div class="word-card-top"><div class="word-tags"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><span class="tag">' + posName(word.pos) + '</span></div><span class="word-number">0' + activeBox + ' BOX</span></div>' +
           '<h2 class="word-title">' + escapeHTML(word.word) + '</h2>' +
-          '<p class="word-meaning">' + escapeHTML(word.meaning || "Définition à compléter") + '</p>' +
-          '<div class="examples">' + examples + '</div>' +
+          '<section class="word-language-block">' +
+            '<div class="learning-field"><span class="field-kicker">TRADUCTION ANGLAISE</span><p class="word-meaning">' + escapeHTML(word.meaning || "Traduction à compléter") + '</p></div>' +
+            (word.definitionFr ? '<div class="learning-field"><span class="field-kicker">DÉFINITION EN FRANÇAIS</span><p class="learning-copy">' + escapeHTML(word.definitionFr) + '</p></div>' : '<a class="dictionary-link" href="https://fr.wiktionary.org/wiki/' + encodeURIComponent(word.word) + '" target="_blank" rel="noopener noreferrer">Consulter la définition en français <span aria-hidden="true">↗</span></a>') +
+            (word.explanationFr ? '<div class="learning-field"><span class="field-kicker">EXPLICATION EN FRANÇAIS</span><p class="learning-copy">' + escapeHTML(word.explanationFr) + '</p></div>' : '') +
+          '</section>' +
+          '<div class="examples"><span class="field-kicker">EXEMPLES EN CONTEXTE</span>' + examples + '</div>' +
         '</article>' +
       '</div>' +
       '<div class="move-controls">' +
@@ -277,7 +281,9 @@
       '<div class="page-head"><h1>Nouvelle carte</h1><span class="subtle-count">Mot personnel</span></div>' +
       '<section class="add-card"><form id="add-word-form">' +
       '<label class="field-label" for="new-word">Mot français</label><input class="text-field" id="new-word" name="word" maxlength="60" placeholder="Ex. : perspicace" required>' +
-      '<div class="form-grid"><div><label class="field-label" for="new-meaning">Définition / sens</label><input class="text-field" id="new-meaning" name="meaning" maxlength="160" placeholder="Sens du mot" required></div><div><label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select></div></div>' +
+      '<div class="form-grid"><div><label class="field-label" for="new-meaning">Traduction anglaise</label><input class="text-field" id="new-meaning" name="meaning" maxlength="160" placeholder="English translation" required></div><div><label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select></div></div>' +
+      '<label class="field-label" for="new-definition-fr">Définition en français</label><textarea class="text-field text-area-field" id="new-definition-fr" name="definitionFr" maxlength="320" placeholder="Définition courte et claire en français"></textarea>' +
+      '<label class="field-label" for="new-explanation-fr">Explication en français</label><textarea class="text-field text-area-field" id="new-explanation-fr" name="explanationFr" maxlength="420" placeholder="Explique le mot avec des mots simples"></textarea>' +
       '<label class="field-label" for="new-pos">Catégorie grammaticale</label><select class="select-field" id="new-pos" name="pos"><option value="nom">Nom</option><option value="verbe">Verbe</option><option value="adj">Adjectif</option><option value="adv">Adverbe</option></select>' +
       '<h2 class="form-section-title">Trois phrases utiles</h2>' +
       '<label class="field-label" for="new-example-1">Phrase 1</label><input class="text-field" id="new-example-1" name="example1" placeholder="Une phrase naturelle en français" required>' +
@@ -336,6 +342,8 @@
       id:id,
       word:word,
       meaning:String(formData.get("meaning") || "").trim(),
+      definitionFr:String(formData.get("definitionFr") || "").trim(),
+      explanationFr:String(formData.get("explanationFr") || "").trim(),
       level:String(formData.get("level") || "C1"),
       pos:String(formData.get("pos") || "nom"),
       topic:"Mes mots",
@@ -444,12 +452,4 @@
     });
   }
 
-  // Enable installable/offline app support on HTTPS or localhost.
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function (error) {
-        console.warn("4BOX service worker could not be registered:", error);
-      });
-    });
-  }
 })();
