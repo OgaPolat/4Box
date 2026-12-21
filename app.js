@@ -204,8 +204,8 @@
         const entries = Array.isArray(data.fr) ? data.fr : [];
         const definitions = [];
         entries.forEach(function (entry) {
-          (entry.senses || []).forEach(function (sense) {
-            const definition = (sense.glosses && sense.glosses[0]) || (sense.definitions && sense.definitions[0] && sense.definitions[0].definition);
+          (entry.definitions || []).forEach(function (item) {
+            const definition = item && item.definition;
             if (definition && !definitions.includes(definition)) definitions.push(definition);
           });
         });
