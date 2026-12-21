@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "4box-app-shell-v1";
+const CACHE_NAME = "4box-app-shell-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
