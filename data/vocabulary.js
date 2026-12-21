@@ -34,11 +34,11 @@ function buildExamples(entry) {
   const w = entry.word;
   if (entry.pos === "nom") {
     const vowel = /^[aeiouàâäéèêëîïôöùûü]/i.test(w);
-    const article = vowel ? "cet " : (entry.gender === "f" ? "cette " : "ce ");
+    const article = entry.gender === "f" ? "Cette " : (vowel ? "Cet " : "Ce ");
     const obj = vowel ? "l'" + w : (entry.gender === "f" ? "la " + w : "le " + w);
     const prep = vowel ? "de l'" + w : (entry.gender === "f" ? "de la " + w : "du " + w);
     return [
-      article + w + " mérite une attention particulière.",
+      article + w + " joue un rôle important dans cette situation.",
       "Il est important de comprendre " + obj + " avant de prendre une décision.",
       "Nous devons tenir compte " + prep + " dans notre réflexion."
     ];
@@ -49,9 +49,9 @@ function buildExamples(entry) {
     "Dans cette situation, nous pouvons " + w + " sans précipitation."
   ];
   if (entry.pos === "adj") return [
-    "Un argument " + w + " peut faire évoluer le débat.",
-    "Ce raisonnement reste " + w + ", malgré les critiques.",
-    "Un choix " + w + " peut avoir des conséquences durables."
+    "Ce choix paraît " + w + " dans le contexte actuel.",
+    "Un raisonnement " + w + " peut aider à résoudre le problème.",
+    "Le rapport présente un point de vue " + w + " sur la question."
   ];
   return [
     "Il a répondu " + w + " aux objections soulevées.",
