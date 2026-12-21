@@ -223,3 +223,8 @@ html,body{width:100%;min-width:0;overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* iOS Safari zooms focused controls smaller than 16px; keep focus comfortable. */
+@media(max-width:680px){
+  input,select,textarea{font-size:16px!important}
+}
