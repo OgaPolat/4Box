@@ -40,7 +40,7 @@
         ...emptyState(),
         ...saved,
         cards:saved.cards || {},
-        customWords:Array.isArray(saved.customWords) ? saved.customWords : []
+        customWords:Array.isArray(saved.customWords) ? saved.customWords.map(function (word) { const clean = {...word}; delete clean.meaning; return clean; }) : []
       };
     } catch (_) {
       return emptyState();
@@ -172,8 +172,11 @@
         '<article class="word-card" id="swipe-card" data-word-id="' + escapeHTML(word.id) + '" aria-label="Carte de vocabulaire, faites glisser vers la gauche ou la droite pour changer de case">' +
           '<div class="word-card-top"><div class="word-tags"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><span class="tag">' + posName(word.pos) + '</span></div><span class="word-number">0' + activeBox + ' BOX</span></div>' +
           '<h2 class="word-title">' + escapeHTML(word.word) + '</h2>' +
-          '<p class="word-meaning">' + escapeHTML(word.meaning || "Définition à compléter") + '</p>' +
-          '<div class="examples">' + examples + '</div>' +
+          '<section class="word-language-block">' +
+            '<div class="learning-field"><span class="field-kicker">DÉFINITION EN FRANÇAIS</span><p class="learning-copy" id="word-definition">' + escapeHTML(word.definitionFr || "Recherche de la définition française…") + '</p></div>' +
+            (word.explanationFr ? '<div class="learning-field"><span class="field-kicker">EN MOTS SIMPLES</span><p class="learning-copy">' + escapeHTML(word.explanationFr) + '</p></div>' : '') +
+          '</section>' +
+          '<div class="examples"><span class="field-kicker">EXEMPLES EN CONTEXTE</span>' + examples + '</div>' +
         '</article>' +
       '</div>' +
       '<div class="move-controls">' +
@@ -184,6 +187,44 @@
       (words.length > 1 ? '<button class="skip-word" data-action="skip-word">Voir le mot suivant</button>' : '');
 
     attachSwipe();
+    if (!word.definitionFr) loadFrenchDefinition(word);
+  }
+
+  const DEFINITION_CACHE_KEY = "fourbox-french-definitions-v1";
+  function loadFrenchDefinition(word) {
+    const target = document.getElementById("word-definition");
+    if (!target) return;
+    let cache = {};
+    try { cache = JSON.parse(localStorage.getItem(DEFINITION_CACHE_KEY) || "{}"); } catch (_) {}
+    if (cache[word.id]) { target.textContent = cache[word.id]; return; }
+    const url = "https://fr.wiktionary.org/api/rest_v1/page/definition/" + encodeURIComponent(word.word);
+    fetch(url, {headers:{"Accept":"application/json"}})
+      .then(function (response) { if (!response.ok) throw new Error("Definition unavailable"); return response.json(); })
+      .then(function (data) {
+        const entries = Array.isArray(data.fr) ? data.fr : [];
+        const definitions = [];
+        entries.forEach(function (entry) {
+          (entry.senses || []).forEach(function (sense) {
+            const definition = (sense.glosses && sense.glosses[0]) || (sense.definitions && sense.definitions[0] && sense.definitions[0].definition);
+            if (definition && !definitions.includes(definition)) definitions.push(definition);
+          });
+        });
+        const result = definitions.slice(0, 2).join(" ; ");
+        const current = document.getElementById("word-definition");
+        if (current && document.getElementById("swipe-card") && document.getElementById("swipe-card").dataset.wordId === word.id) {
+          current.textContent = result || "Aucune définition française trouvée pour ce mot.";
+        }
+        if (result) {
+          cache[word.id] = result;
+          try { localStorage.setItem(DEFINITION_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+        }
+      })
+      .catch(function () {
+        const current = document.getElementById("word-definition");
+        if (current && document.getElementById("swipe-card") && document.getElementById("swipe-card").dataset.wordId === word.id) {
+          current.textContent = "Définition française momentanément indisponible. Vérifiez votre connexion."; 
+        }
+      });
   }
 
   function moveActiveWord(direction) {
@@ -237,7 +278,7 @@
 
   function renderLibrary() {
     const filtered = WORDS.filter(function (word) {
-      const text = (word.word + " " + word.meaning + " " + (word.topic || "")).toLocaleLowerCase("fr");
+      const text = (word.word + " " + (word.topic || "")).toLocaleLowerCase("fr");
       return (!query || text.includes(query.toLocaleLowerCase("fr"))) &&
         (levelFilter === "ALL" || word.level === levelFilter);
     }).sort(function (a, b) {
@@ -251,7 +292,7 @@
 
     const list = pageWords.map(function (word) {
       const added = !!state.cards[word.id];
-      return '<article class="library-word"><div class="library-word-main"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><h3>' + escapeHTML(word.word) + '</h3><p>' + escapeHTML(word.meaning) + '</p></div>' +
+      return '<article class="library-word"><div class="library-word-main"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><h3>' + escapeHTML(word.word) + '</h3><p>' + escapeHTML(word.topic || posName(word.pos)) + '</p></div>' +
         '<button class="add-to-box' + (added ? " added" : "") + '" data-action="add-library-word" data-id="' + escapeHTML(word.id) + '" aria-label="' + (added ? "Déjà ajouté" : "Ajouter " + escapeHTML(word.word)) + '" title="' + (added ? "Déjà ajouté" : "Ajouter à la box 1") + '"' + (added ? " disabled" : "") + '>' + (added ? "✓" : "+") + '</button></article>';
     }).join("");
 
@@ -277,7 +318,9 @@
       '<div class="page-head"><h1>Nouvelle carte</h1><span class="subtle-count">Mot personnel</span></div>' +
       '<section class="add-card"><form id="add-word-form">' +
       '<label class="field-label" for="new-word">Mot français</label><input class="text-field" id="new-word" name="word" maxlength="60" placeholder="Ex. : perspicace" required>' +
-      '<div class="form-grid"><div><label class="field-label" for="new-meaning">Définition / sens</label><input class="text-field" id="new-meaning" name="meaning" maxlength="160" placeholder="Sens du mot" required></div><div><label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select></div></div>' +
+      '<div class="form-grid"><div><label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select></div><div></div></div>' +
+      '<label class="field-label" for="new-definition-fr">Définition en français</label><textarea class="text-field text-area-field" id="new-definition-fr" name="definitionFr" maxlength="320" placeholder="Définition précise et claire en français" required></textarea>' +
+      '<label class="field-label" for="new-explanation-fr">Explication en mots simples (facultatif)</label><textarea class="text-field text-area-field" id="new-explanation-fr" name="explanationFr" maxlength="420" placeholder="Explique ce mot avec des mots simples"></textarea>' +
       '<label class="field-label" for="new-pos">Catégorie grammaticale</label><select class="select-field" id="new-pos" name="pos"><option value="nom">Nom</option><option value="verbe">Verbe</option><option value="adj">Adjectif</option><option value="adv">Adverbe</option></select>' +
       '<h2 class="form-section-title">Trois phrases utiles</h2>' +
       '<label class="field-label" for="new-example-1">Phrase 1</label><input class="text-field" id="new-example-1" name="example1" placeholder="Une phrase naturelle en français" required>' +
@@ -335,7 +378,8 @@
     const custom = {
       id:id,
       word:word,
-      meaning:String(formData.get("meaning") || "").trim(),
+      definitionFr:String(formData.get("definitionFr") || "").trim(),
+      explanationFr:String(formData.get("explanationFr") || "").trim(),
       level:String(formData.get("level") || "C1"),
       pos:String(formData.get("pos") || "nom"),
       topic:"Mes mots",
@@ -444,12 +488,4 @@
     });
   }
 
-  // Enable installable/offline app support on HTTPS or localhost.
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function (error) {
-        console.warn("4BOX service worker could not be registered:", error);
-      });
-    });
-  }
 })();
