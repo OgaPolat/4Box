@@ -205,7 +205,7 @@
         const definitions = [];
         entries.forEach(function (entry) {
           (entry.definitions || []).forEach(function (item) {
-            const definition = item && item.definition;
+            const definition = item && item.definition ? String(item.definition).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim() : "";
             if (definition && !definitions.includes(definition)) definitions.push(definition);
           });
         });
