@@ -197,7 +197,7 @@
     let cache = {};
     try { cache = JSON.parse(localStorage.getItem(DEFINITION_CACHE_KEY) || "{}"); } catch (_) {}
     if (cache[word.id]) { target.textContent = cache[word.id]; return; }
-    const url = "https://fr.wiktionary.org/api/rest_v1/page/definition/" + encodeURIComponent(word.word);
+    const url = "https://en.wiktionary.org/api/rest_v1/page/definition/" + encodeURIComponent(word.word);
     fetch(url, {headers:{"Accept":"application/json"}})
       .then(function (response) { if (!response.ok) throw new Error("Definition unavailable"); return response.json(); })
       .then(function (data) {
@@ -318,7 +318,7 @@
       '<div class="page-head"><h1>Nouvelle carte</h1><span class="subtle-count">Mot personnel</span></div>' +
       '<section class="add-card"><form id="add-word-form">' +
       '<label class="field-label" for="new-word">Mot français</label><input class="text-field" id="new-word" name="word" maxlength="60" placeholder="Ex. : perspicace" required>' +
-      '<div class="form-grid"><div><label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select></div><div></div></div>' +
+      '<label class="field-label" for="new-level">Niveau</label><select class="select-field" id="new-level" name="level"><option>B2</option><option selected>C1</option><option>C2</option></select>' +
       '<label class="field-label" for="new-definition-fr">Définition en français</label><textarea class="text-field text-area-field" id="new-definition-fr" name="definitionFr" maxlength="320" placeholder="Définition précise et claire en français" required></textarea>' +
       '<label class="field-label" for="new-explanation-fr">Explication en mots simples (facultatif)</label><textarea class="text-field text-area-field" id="new-explanation-fr" name="explanationFr" maxlength="420" placeholder="Explique ce mot avec des mots simples"></textarea>' +
       '<label class="field-label" for="new-pos">Catégorie grammaticale</label><select class="select-field" id="new-pos" name="pos"><option value="nom">Nom</option><option value="verbe">Verbe</option><option value="adj">Adjectif</option><option value="adv">Adverbe</option></select>' +
