@@ -171,9 +171,9 @@
       '<div class="word-card-wrap">' +
         '<article class="word-card" id="swipe-card" data-word-id="' + escapeHTML(word.id) + '" aria-label="Carte de vocabulaire, faites glisser vers la gauche ou la droite pour changer de case">' +
           '<div class="word-card-top"><div class="word-tags"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><span class="tag">' + posName(word.pos) + '</span></div><span class="word-number">0' + activeBox + ' BOX</span></div>' +
-          '<h2 class="word-title">' + escapeHTML(word.word) + '</h2>' +
+          '<div class="word-title-row"><h2 class="word-title">' + escapeHTML(word.word) + '</h2><button class="pronounce-button" type="button" data-action="speak-word" data-word="' + escapeHTML(word.word) + '" aria-label="Écouter la prononciation de ' + escapeHTML(word.word) + '" title="Écouter le mot">' + icon("volume") + '</button></div>' +
           '<section class="word-language-block">' +
-            '<div class="learning-field"><span class="field-kicker">DÉFINITION EN FRANÇAIS</span><p class="learning-copy" id="word-definition">' + escapeHTML(word.definitionFr || "Recherche de la définition française…") + '</p></div>' +
+            '<div class="learning-field"><span class="field-kicker">DÉFINITION EN FRANÇAIS</span><p class="learning-copy" id="word-definition">' + escapeHTML(word.definitionFr || "Recherche de la définition française…") + '</p><a class="definition-source" id="word-definition-source" href="https://fr.wiktionary.org/wiki/' + encodeURIComponent(word.word) + '" target="_blank" rel="noopener noreferrer"' + (word.definitionFr ? ' hidden' : '') + '>Source : Wiktionnaire ↗</a></div>' +
             (word.explanationFr ? '<div class="learning-field"><span class="field-kicker">EN MOTS SIMPLES</span><p class="learning-copy">' + escapeHTML(word.explanationFr) + '</p></div>' : '') +
           '</section>' +
           '<div class="examples"><span class="field-kicker">EXEMPLES EN CONTEXTE</span>' + examples + '</div>' +
@@ -190,41 +190,118 @@
     if (!word.definitionFr) loadFrenchDefinition(word);
   }
 
-  const DEFINITION_CACHE_KEY = "fourbox-french-definitions-v1";
+  const DEFINITION_CACHE_KEY = "fourbox-french-definitions-v2";
+
+  function frenchPartOfSpeech(word) {
+    return {nom:"nom",verbe:"verbe",adj:"adjectif",adv:"adverbe"}[word.pos] || "";
+  }
+
+  function extractFrenchDefinitions(html, word) {
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const root = parsed.querySelector(".mw-parser-output") || parsed.body;
+    const headings = Array.from(root.querySelectorAll("h2, h3"));
+    let inFrench = false;
+    let frenchHeadings = [];
+    for (const heading of headings) {
+      if (heading.tagName === "H2") {
+        if (inFrench) break;
+        inFrench = /français/i.test(heading.textContent || "");
+        continue;
+      }
+      if (inFrench && heading.tagName === "H3") frenchHeadings.push(heading);
+    }
+
+    const wanted = frenchPartOfSpeech(word);
+    let selected = frenchHeadings.find(function (heading) {
+      const text = (heading.textContent || "").toLocaleLowerCase("fr");
+      return wanted === "nom" ? /^nom\b/.test(text) :
+        wanted === "verbe" ? /^verbe\b/.test(text) :
+        wanted === "adjectif" ? /^adjectif\b/.test(text) :
+        wanted === "adverbe" ? /^adverbe\b/.test(text) : false;
+    });
+    if (!selected) selected = frenchHeadings[0];
+    if (!selected) return [];
+
+    const headingBlock = selected.closest(".mw-heading") || selected;
+    const definitions = [];
+    let node = headingBlock.nextElementSibling;
+    while (node) {
+      if (node.matches("h2,h3") || (node.classList && node.classList.contains("mw-heading") && node.querySelector("h2,h3"))) break;
+      const items = [];
+      if (node.matches("ol")) items.push(...Array.from(node.children).filter(function (child) { return child.tagName === "LI"; }));
+      else items.push(...Array.from(node.querySelectorAll("ol > li")));
+      items.forEach(function (item) {
+        const clean = item.cloneNode(true);
+        clean.querySelectorAll("ol,ul,dl,sup,.reference,.mw-editsection").forEach(function (element) { element.remove(); });
+        const text = (clean.textContent || "").replace(/\s+/g, " ").trim();
+        if (text && !definitions.includes(text)) definitions.push(text);
+      });
+      node = node.nextElementSibling;
+    }
+    return definitions.slice(0, 2);
+  }
+
   function loadFrenchDefinition(word) {
     const target = document.getElementById("word-definition");
     if (!target) return;
     let cache = {};
     try { cache = JSON.parse(localStorage.getItem(DEFINITION_CACHE_KEY) || "{}"); } catch (_) {}
-    if (cache[word.id]) { target.textContent = cache[word.id]; return; }
-    const url = "https://en.wiktionary.org/api/rest_v1/page/definition/" + encodeURIComponent(word.word);
+    const cached = cache[word.id];
+    if (cached) {
+      target.textContent = typeof cached === "string" ? cached : cached.text;
+      const source = document.getElementById("word-definition-source");
+      if (source) source.hidden = false;
+      return;
+    }
+
+    const url = "https://fr.wiktionary.org/w/api.php?action=parse&page=" +
+      encodeURIComponent(word.word) + "&prop=text&format=json&formatversion=2&origin=*";
     fetch(url, {headers:{"Accept":"application/json"}})
-      .then(function (response) { if (!response.ok) throw new Error("Definition unavailable"); return response.json(); })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Dictionnaire indisponible");
+        return response.json();
+      })
       .then(function (data) {
-        const entries = Array.isArray(data.fr) ? data.fr : [];
-        const definitions = [];
-        entries.forEach(function (entry) {
-          (entry.definitions || []).forEach(function (item) {
-            const definition = item && item.definition ? String(item.definition).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim() : "";
-            if (definition && !definitions.includes(definition)) definitions.push(definition);
-          });
-        });
-        const result = definitions.slice(0, 2).join(" ; ");
+        if (!data.parse || !data.parse.text) throw new Error("Entrée introuvable");
+        const html = typeof data.parse.text === "string" ? data.parse.text : data.parse.text["*"];
+        const definitions = extractFrenchDefinitions(html || "", word);
+        const result = definitions.join(" ; ");
+        const currentCard = document.getElementById("swipe-card");
         const current = document.getElementById("word-definition");
-        if (current && document.getElementById("swipe-card") && document.getElementById("swipe-card").dataset.wordId === word.id) {
-          current.textContent = result || "Aucune définition française trouvée pour ce mot.";
+        if (current && currentCard && currentCard.dataset.wordId === word.id) {
+          current.textContent = result || "Aucune définition française fiable trouvée pour ce mot.";
+          const source = document.getElementById("word-definition-source");
+          if (source) source.hidden = !result;
         }
         if (result) {
-          cache[word.id] = result;
+          cache[word.id] = {text:result, source:"Wiktionnaire"};
           try { localStorage.setItem(DEFINITION_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
         }
       })
       .catch(function () {
+        const currentCard = document.getElementById("swipe-card");
         const current = document.getElementById("word-definition");
-        if (current && document.getElementById("swipe-card") && document.getElementById("swipe-card").dataset.wordId === word.id) {
-          current.textContent = "Définition française momentanément indisponible. Vérifiez votre connexion."; 
+        if (current && currentCard && currentCard.dataset.wordId === word.id) {
+          current.textContent = "Définition momentanément indisponible. Consultez le Wiktionnaire.";
+          const source = document.getElementById("word-definition-source");
+          if (source) source.hidden = false;
         }
       });
+  }
+
+  function speakFrenchWord(word) {
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+      showToast("La lecture audio n’est pas disponible sur cet appareil.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = "fr-FR";
+    utterance.rate = 0.88;
+    const voices = window.speechSynthesis.getVoices();
+    const frenchVoice = voices.find(function (voice) { return /^fr(-|_)/i.test(voice.lang); });
+    if (frenchVoice) utterance.voice = frenchVoice;
+    window.speechSynthesis.speak(utterance);
   }
 
   function moveActiveWord(direction) {
@@ -414,7 +491,9 @@
     if (!button || button.disabled) return;
     const action = button.dataset.action;
 
-    if (action === "home") {
+    if (action === "speak-word") {
+      speakFrenchWord(button.dataset.word || "");
+    } else if (action === "home") {
       setView("home");
     } else if (action === "library") {
       setView("library");
