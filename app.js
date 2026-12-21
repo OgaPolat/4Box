@@ -443,4 +443,13 @@
         });
     });
   }
+
+  // Enable installable/offline app support on HTTPS or localhost.
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function (error) {
+        console.warn("4BOX service worker could not be registered:", error);
+      });
+    });
+  }
 })();
