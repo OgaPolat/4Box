@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "4BOX — French Vocabulary",
+  "name": "4BOX — Vocabulaire français",
   "short_name": "4BOX",
-  "description": "Learn and remember French vocabulary with four simple boxes.",
+  "description": "Apprenez et mémorisez le vocabulaire français grâce à quatre cases.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
