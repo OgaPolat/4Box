@@ -23,6 +23,8 @@
   let libraryPage = 0;
   let addUnlocked = false;
   let pointerOrigin = null;
+  let cardEnterDirection = 0;
+  let wordNavigationLocked = false;
   let toastTimer = null;
 
   function emptyState() {
@@ -173,7 +175,7 @@
       '<button class="back-button" data-action="home">' + icon("back") + ' 4BOX</button>' +
       '<div class="box-detail-head"><div class="box-detail-title"><span class="box-detail-mark" style="background:' + box.tint + ';color:' + box.ink + '">' + icon(box.icon) + '</span><h1>' + box.title + '</h1></div><span class="word-position">' + (index + 1) + ' / ' + words.length + '</span></div>' +
       '<div class="word-card-wrap">' +
-        '<article class="word-card" id="swipe-card" data-word-id="' + escapeHTML(word.id) + '" aria-label="Carte de vocabulaire, faites glisser vers la gauche ou la droite pour changer de case">' +
+        '<article class="word-card' + (cardEnterDirection ? (cardEnterDirection > 0 ? ' card-enter-from-right' : ' card-enter-from-left') : '') + '" id="swipe-card" data-word-id="' + escapeHTML(word.id) + '" aria-label="Carte de vocabulaire, faites glisser vers la gauche pour le mot précédent ou vers la droite pour le mot suivant">' +
           '<div class="word-card-top"><div class="word-tags"><span class="tag' + levelClass(word.level) + '">' + escapeHTML(word.level) + '</span><span class="tag">' + posName(word.pos) + '</span></div><span class="word-number">0' + activeBox + ' BOX</span></div>' +
           '<div class="word-title-row"><h2 class="word-title">' + escapeHTML(word.word) + '</h2><button class="pronounce-button" type="button" data-action="speak-word" data-word="' + escapeHTML(word.word) + '" aria-label="Écouter la prononciation de ' + escapeHTML(word.word) + '" title="Écouter le mot">' + icon("volume") + '</button></div>' +
           '<section class="word-language-block">' +
@@ -187,8 +189,11 @@
         '<button class="move-button" data-action="move" data-direction="-1">' + icon("back") + '<span>' + (activeBox === 1 ? "Rester ici" : "Box " + (activeBox - 1)) + '</span></button>' +
         '<button class="move-button primary" data-action="move" data-direction="1"><span>' + (activeBox === 4 ? "Rester ici" : "Box " + (activeBox + 1)) + '</span>' + icon("next") + '</button>' +
       '</div>' +
-      '<p class="swipe-hint">Glissez à gauche ou à droite pour déplacer ce mot</p>' +
-      (words.length > 1 ? '<button class="skip-word" data-action="skip-word">Voir le mot suivant</button>' : '');
+      '<div class="word-navigation">' +
+        '<button class="word-nav-button" data-action="navigate-word" data-direction="-1"' + (words.length < 2 ? ' disabled' : '') + '>' + icon("back") + '<span>Précédent</span></button>' +
+        '<span class="swipe-hint">Glissez ← précédent · suivant →</span>' +
+        '<button class="word-nav-button" data-action="navigate-word" data-direction="1"' + (words.length < 2 ? ' disabled' : '') + '><span>Suivant</span>' + icon("next") + '</button>' +
+      '</div>');
 
     attachSwipe();
     if (!word.definitionFr && !(editorial && editorial.definition)) loadFrenchDefinition(word);
@@ -344,11 +349,46 @@
     renderBox();
   }
 
+  function navigateActiveWord(direction) {
+    const words = wordsInBox(activeBox);
+    if (words.length < 2 || wordNavigationLocked) return;
+    const currentIndex = words.findIndex(function (word) { return word.id === activeWordId; });
+    const safeIndex = currentIndex < 0 ? 0 : currentIndex;
+    const nextIndex = (safeIndex + direction + words.length) % words.length;
+    if (nextIndex === safeIndex) return;
+
+    wordNavigationLocked = true;
+    const card = document.getElementById("swipe-card");
+    if (!card) {
+      activeWordId = words[nextIndex].id;
+      cardEnterDirection = direction;
+      renderBox();
+      wordNavigationLocked = false;
+      return;
+    }
+
+    card.classList.add(direction > 0 ? "card-leave-left" : "card-leave-right");
+    let completed = false;
+    function finishNavigation() {
+      if (completed) return;
+      completed = true;
+      activeWordId = words[nextIndex].id;
+      cardEnterDirection = direction;
+      renderBox();
+      wordNavigationLocked = false;
+    }
+    card.addEventListener("animationend", function (event) {
+      if (event.target === card) finishNavigation();
+    }, {once:true});
+    window.setTimeout(finishNavigation, 260);
+  }
+
   function attachSwipe() {
     const card = document.getElementById("swipe-card");
     if (!card) return;
     card.addEventListener("pointerdown", function (event) {
       if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target.closest("button, a")) return;
       pointerOrigin = {x:event.clientX,y:event.clientY};
     });
     card.addEventListener("pointerup", function (event) {
@@ -356,8 +396,8 @@
       const dx = event.clientX - pointerOrigin.x;
       const dy = event.clientY - pointerOrigin.y;
       pointerOrigin = null;
-      if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-      moveActiveWord(dx > 0 ? 1 : -1);
+      if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      navigateActiveWord(dx > 0 ? 1 : -1);
     });
     card.addEventListener("pointercancel", function () { pointerOrigin = null; });
   }
@@ -513,13 +553,8 @@
       render();
     } else if (action === "move") {
       moveActiveWord(Number(button.dataset.direction));
-    } else if (action === "skip-word") {
-      const words = wordsInBox(activeBox);
-      const index = words.findIndex(function (word) { return word.id === activeWordId; });
-      if (words.length > 1) {
-        activeWordId = words[(index + 1) % words.length].id;
-        renderBox();
-      }
+    } else if (action === "navigate-word") {
+      navigateActiveWord(Number(button.dataset.direction));
     } else if (action === "add-library-word") {
       const word = wordById(button.dataset.id);
       if (word) addWordToBoxOne(word);
