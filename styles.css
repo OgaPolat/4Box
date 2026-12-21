@@ -237,3 +237,20 @@ html,body{width:100%;min-width:0;overflow-x:hidden}
 @media(max-width:680px){
   input,select,textarea{font-size:16px!important}
 }
+
+
+/* Animated flashcard navigation: left = previous, right = next. */
+.word-navigation{width:min(700px,100%);margin:13px auto 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.word-navigation .swipe-hint{margin:0;flex:1;text-align:center}
+.word-nav-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#626a6d;font-size:11px;font-weight:700;white-space:nowrap}
+.word-nav-button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.word-nav-button:disabled{opacity:.35;cursor:default}
+.word-card.card-leave-left{animation:card-leave-left .2s ease-in both}
+.word-card.card-leave-right{animation:card-leave-right .2s ease-in both}
+.word-card.card-enter-from-right{animation:card-enter-from-right .24s cubic-bezier(.2,.75,.25,1) both}
+.word-card.card-enter-from-left{animation:card-enter-from-left .24s cubic-bezier(.2,.75,.25,1) both}
+@keyframes card-leave-left{to{opacity:0;transform:translateX(-42px) rotate(-2deg)}}
+@keyframes card-leave-right{to{opacity:0;transform:translateX(42px) rotate(2deg)}}
+@keyframes card-enter-from-right{from{opacity:0;transform:translateX(42px) rotate(2deg)}to{opacity:1;transform:translateX(0) rotate(0)}}
+@keyframes card-enter-from-left{from{opacity:0;transform:translateX(-42px) rotate(-2deg)}to{opacity:1;transform:translateX(0) rotate(0)}}
+@media(max-width:680px){.word-navigation{gap:5px}.word-nav-button{padding:8px 7px}.word-navigation .swipe-hint{font-size:10px}}
