@@ -1,12 +1,13 @@
 "use strict";
 
-const CACHE_NAME = "4box-app-shell-v6";
+const CACHE_NAME = "4box-app-shell-v7";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./data/vocabulary.js",
+  "./data/definitions-fr.js",
   "./manifest.webmanifest",
   "./assets/4box-logo.webp",
   "./assets/icons/icon-192.webp",
