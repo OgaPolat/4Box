@@ -31,7 +31,7 @@ Open any box to see one large vocabulary card at a time.
 
 ## Vocabulary cards
 
-Each card has one French word, a CEFR estimate, grammatical category, English gloss, and three original example sentences. The CEFR labels are pedagogical estimates, not official classifications of individual words.
+Each card has one French word, an estimated CEFR level, a grammatical category, a French definition retrieved from the French Wiktionnaire, and three original example sentences. There are no English translations. The definition is loaded when the card is first opened and cached on the device. If it cannot be retrieved, the card links directly to the French Wiktionnaire. The CEFR labels are pedagogical estimates, not official classifications of individual words.
 
 The initial collection contains 1,000 words:
 - 400 B2
@@ -51,7 +51,7 @@ Personal cards and learning progress are stored in browser localStorage. Clearin
 - Académie française dictionary: https://www.dictionnaire-academie.fr/
 - Wiktionnaire: https://fr.wiktionary.org/
 
-Example sentences are original learner prompts generated from grammatical templates, not corpus quotations or individually dictionary-verified attestations.
+Example sentences are original learner prompts generated from grammatical templates. They are not corpus quotations or individually dictionary-verified attestations. The French Wiktionnaire content is credited on each card and remains subject to its published licence.
 
 
 ## Install 4BOX on a phone
