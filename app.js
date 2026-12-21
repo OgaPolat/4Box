@@ -227,7 +227,7 @@
     const definitions = [];
     let node = headingBlock.nextElementSibling;
     while (node) {
-      if (node.matches("h2,h3") || (node.classList && node.classList.contains("mw-heading") && node.querySelector("h2,h3"))) break;
+      if (node.matches("h2,h3,h4,h5,h6") || (node.classList && node.classList.contains("mw-heading") && node.querySelector("h2,h3,h4,h5,h6"))) break;
       const items = [];
       if (node.matches("ol")) items.push(...Array.from(node.children).filter(function (child) { return child.tagName === "LI"; }));
       else items.push(...Array.from(node.querySelectorAll("ol > li")));
